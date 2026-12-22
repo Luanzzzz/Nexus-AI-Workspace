@@ -37,6 +37,10 @@ class InvalidDocumentError(Exception):
     pass
 
 
+class EmptyDocumentError(InvalidDocumentError):
+    """O documento não contém texto útil."""
+
+
 class DocumentTooLargeError(Exception):
     # O upload passou do limite de tamanho (413).
     pass
@@ -47,6 +51,10 @@ class DocumentUploadError(Exception):
     # chave de storage nem nome de arquivo. O handler responde 500 genérico.
     def __init__(self) -> None:
         super().__init__("Falha interna ao gravar o documento.")
+
+
+class DocumentReadError(Exception):
+    """Falha de leitura do arquivo armazenado."""
 
 
 class DocumentDeleteError(Exception):

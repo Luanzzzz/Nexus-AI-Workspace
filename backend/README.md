@@ -18,3 +18,17 @@ POSTGRES_DB=nexus_ai_test python -m pytest
 ```
 
 Testes marcados com `integration` leem o banco em `database_url.database`. Se o nome não for `nexus_ai_test`, o pytest interrompe o setup antes das fixtures e de qualquer SQL. Essa proteção impede o acesso acidental ao banco de desenvolvimento, inclusive quando o `.env` aponta para `nexus_ai`.
+
+### Ingestão de texto e chunks
+
+Envie um arquivo UTF-8 `.txt` pelo endpoint de upload de documentos do workspace.
+O envio cria um documento e seus chunks ordenados por `chunk_index` na mesma
+transação. Um novo envio cria outro documento. PDFs continuam no fluxo anterior.
+Para `.txt`, `qtd_paginas` é 1 por convenção; 0 significa ainda não apurado.
+
+A divisão usa inicialmente 400 tokens estimados, com sobreposição de 50. A
+estimativa `len(texto) // 3` é provisória e não corresponde necessariamente ao
+limite de tokens de qualquer modelo. Para inspecionar os resultados no banco de
+teste, consulte `chunks` filtrando pelo `workspace_id` e `document_id`, ordenando
+por `chunk_index`. Execute `python -m pytest tests/unit/services/test_chunking.py`
+e os testes de integração com a configuração de banco de teste descrita acima.
