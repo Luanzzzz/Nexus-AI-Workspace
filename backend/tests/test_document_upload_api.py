@@ -648,3 +648,54 @@ async def test_storage_failure_returns_500_and_no_row(
     assert "secreto" not in response.text
     assert _blobs(storage_root) == []
     assert await _count(session) == 0
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_txt_ingestion_saves_ordered_overlapping_chunks(client, session):
+    from app.models.chunk import Chunk
+
+    owner = await _user(session)
+    workspace = await _workspace(session, owner)
+    text = "abcdefghij" * 300
+    response = await _upload(client, owner, workspace.id, "texto.txt", text.encode())
+    assert response.status_code == 201
+    document = await session.get(Document, response.json()["id"])
+    assert document.qtd_paginas is None
+    chunks = list(
+        await session.scalars(
+            select(Chunk)
+            .where(Chunk.document_id == document.id)
+            .order_by(Chunk.chunk_index)
+        )
+    )
+    assert len(chunks) > 1
+    assert [chunk.chunk_index for chunk in chunks] == list(range(len(chunks)))
+    assert all(chunk.workspace_id == workspace.id for chunk in chunks)
+    assert (
+        chunks[0].conteudo + "".join(chunk.conteudo[150:] for chunk in chunks[1:])
+        == text
+    )
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_txt_chunk_failure_rolls_back_document(client, session, storage_root):
+    from sqlalchemy import event
+
+    from app.models.chunk import Chunk
+
+    owner = await _user(session)
+    workspace = await _workspace(session, owner)
+
+    def fail_insert(mapper, connection, target):
+        raise RuntimeError("simulated chunk failure")
+
+    event.listen(Chunk, "before_insert", fail_insert)
+    try:
+        response = await _upload(client, owner, workspace.id, "texto.txt", b"conteudo")
+    finally:
+        event.remove(Chunk, "before_insert", fail_insert)
+    assert response.status_code == 500
+    assert await _count(session) == 0
+    assert not _blobs(storage_root)

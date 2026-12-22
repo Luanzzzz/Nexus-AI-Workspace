@@ -9,6 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from app.core.config import settings
+from app.core.exceptions import EmptyDocumentError
 from app.core.logging import exception_log_text, request_id_ctx
 
 logger = logging.getLogger(__name__)
@@ -122,10 +123,15 @@ async def invalid_document_exception_handler(
     request: Request,
     exc: Exception,
 ) -> JSONResponse:
-    _ = (request, exc)
+    _ = request
+    detail = (
+        "Documento vazio."
+        if isinstance(exc, EmptyDocumentError)
+        else INVALID_DOCUMENT_DETAIL
+    )
     return JSONResponse(
         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-        content={"detail": INVALID_DOCUMENT_DETAIL},
+        content={"detail": detail},
     )
 
 
@@ -198,4 +204,15 @@ async def workspace_limit_exception_handler(
     return JSONResponse(
         status_code=status.HTTP_403_FORBIDDEN,
         content={"detail": WORKSPACE_LIMIT_DETAIL},
+    )
+
+
+async def document_read_exception_handler(
+    request: Request, exc: Exception
+) -> JSONResponse:
+    _ = (request, exc)
+    return JSONResponse(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        content={"detail": "Falha ao ler o documento."},
+        headers={"Cache-Control": "no-store"},
     )

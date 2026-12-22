@@ -12,7 +12,11 @@ import codecs
 import unicodedata
 from collections.abc import AsyncIterator, Awaitable, Callable
 
-from app.core.exceptions import InvalidDocumentError, UnsupportedDocumentTypeError
+from app.core.exceptions import (
+    EmptyDocumentError,
+    InvalidDocumentError,
+    UnsupportedDocumentTypeError,
+)
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # 10_485_760
 CHUNK_SIZE = 64 * 1024
@@ -126,7 +130,7 @@ class ContentChecker:
 
     def finish(self) -> None:
         if self._total == 0:
-            raise InvalidDocumentError
+            raise EmptyDocumentError
         if self._is_pdf:
             if bytes(self._head) != _PDF_MAGIC:
                 raise InvalidDocumentError

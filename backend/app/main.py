@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 
 from app.api.exception_handlers import (
+    document_read_exception_handler,
     document_too_large_exception_handler,
     duplicate_slug_exception_handler,
     internal_error_exception_handler,
@@ -21,6 +22,7 @@ from app.core.config import settings
 from app.core.exceptions import (
     CredentialVerificationError,
     DocumentDeleteError,
+    DocumentReadError,
     DocumentTooLargeError,
     DocumentUploadError,
     DuplicateSlugError,
@@ -79,6 +81,10 @@ def create_app() -> FastAPI:
     application.add_exception_handler(
         DocumentDeleteError,
         internal_error_exception_handler,
+    )
+    application.add_exception_handler(
+        DocumentReadError,
+        document_read_exception_handler,
     )
     application.add_exception_handler(
         DocumentUploadError,

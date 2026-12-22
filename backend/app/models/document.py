@@ -45,6 +45,8 @@ class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (
         UniqueConstraint("storage_key", name="uq_documents_storage_key"),
+        UniqueConstraint("id", "workspace_id", name="uq_documents_id_workspace_id"),
+        CheckConstraint("qtd_paginas >= 0", name="ck_documents_qtd_paginas"),
         CheckConstraint(_STATUS_CHECK_SQL, name="ck_documents_status"),
         CheckConstraint("size_bytes >= 0", name="ck_documents_size_bytes_nonnegative"),
         # Suporta a listagem por workspace: created_at desc, id desc.
@@ -97,6 +99,7 @@ class Document(Base):
     )
     # Chave interna do storage (gerada pelo servidor). Nunca expor.
     storage_key: Mapped[str] = mapped_column(String, nullable=False)
+    qtd_paginas: Mapped[int | None] = mapped_column(Integer, nullable=True)
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     workspace: Mapped[Workspace] = relationship(back_populates="documents")

@@ -20,7 +20,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.exceptions import (
     DocumentDeleteError,
+    DocumentReadError,
     DocumentUploadError,
+    EmptyDocumentError,
+    InvalidDocumentError,
     PermissionDeniedError,
     StorageError,
     WorkspaceNotFoundError,
@@ -28,17 +31,21 @@ from app.core.exceptions import (
 )
 from app.core.logging import request_id_ctx
 from app.core.permissions import UPLOAD_DOCUMENT, role_has_permission
+from app.models.chunk import Chunk
 from app.models.document import Document
 from app.models.user import User
 from app.repositories.document import DocumentRepository
 from app.repositories.workspace import WorkspaceRepository
 from app.repositories.workspace_member import WorkspaceMemberRepository
+from app.services.chunking import chunk_text
 from app.services.document_validation import (
     MAX_UPLOAD_BYTES,
     resolve_mime_type,
     sanitize_filename,
     validated_chunks,
 )
+from app.services.extraction.exceptions import ExtractionError, NoExtractableTextError
+from app.services.extraction.text import extract_utf8_text
 from app.storage.local import LocalDocumentStorage
 
 logger = logging.getLogger(__name__)
@@ -100,6 +107,25 @@ class DocumentService:
         finally:
             await chunks.aclose()
 
+        text_chunks: list[str] = []
+        if mime_type == "text/plain":
+
+            def read_text() -> str:
+                with self.storage.open(stored.key) as source:
+                    return extract_utf8_text(source).segments[0].text
+
+            try:
+                text_chunks = chunk_text(await asyncio.to_thread(read_text))
+            except NoExtractableTextError:
+                await self._compensate(stored.key)
+                raise EmptyDocumentError from None
+            except ExtractionError:
+                await self._compensate(stored.key)
+                raise InvalidDocumentError from None
+            except (OSError, StorageError):
+                await self._compensate(stored.key)
+                raise DocumentReadError from None
+
         # Tudo até o commit é "antes do commit": falha aqui garante que nada foi
         # confirmado, então rollback + remoção do blob é seguro.
         stage = "membership_lock"
@@ -157,6 +183,19 @@ class DocumentService:
                 size_bytes=stored.size,
                 storage_key=stored.key,
             )
+            if mime_type == "text/plain":
+                self.session.add_all(
+                    [
+                        Chunk(
+                            document_id=document.id,
+                            workspace_id=workspace_id,
+                            conteudo=content,
+                            chunk_index=index,
+                        )
+                        for index, content in enumerate(text_chunks)
+                    ]
+                )
+                await self.session.flush()
         except (
             WorkspaceNotFoundError,
             PermissionDeniedError,
