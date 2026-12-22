@@ -99,7 +99,7 @@ class Document(Base):
     )
     # Chave interna do storage (gerada pelo servidor). Nunca expor.
     storage_key: Mapped[str] = mapped_column(String, nullable=False)
-    qtd_paginas: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
+    qtd_paginas: Mapped[int | None] = mapped_column(Integer, nullable=True)
     size_bytes: Mapped[int] = mapped_column(BigInteger, nullable=False)
 
     workspace: Mapped[Workspace] = relationship(back_populates="documents")

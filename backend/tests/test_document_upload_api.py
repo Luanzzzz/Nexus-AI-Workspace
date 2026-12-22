@@ -661,7 +661,7 @@ async def test_txt_ingestion_saves_ordered_overlapping_chunks(client, session):
     response = await _upload(client, owner, workspace.id, "texto.txt", text.encode())
     assert response.status_code == 201
     document = await session.get(Document, response.json()["id"])
-    assert document.qtd_paginas == 1
+    assert document.qtd_paginas is None
     chunks = list(
         await session.scalars(
             select(Chunk)

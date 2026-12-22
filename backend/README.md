@@ -24,11 +24,13 @@ Testes marcados com `integration` leem o banco em `database_url.database`. Se o 
 Envie um arquivo UTF-8 `.txt` pelo endpoint de upload de documentos do workspace.
 O envio cria um documento e seus chunks ordenados por `chunk_index` na mesma
 transação. Um novo envio cria outro documento. PDFs continuam no fluxo anterior.
-Para `.txt`, `qtd_paginas` é 1 por convenção; 0 significa ainda não apurado.
+`qtd_paginas` é `NULL` quando páginas não se aplicam ou não foram apuradas.
 
 A divisão usa inicialmente 400 tokens estimados, com sobreposição de 50. A
 estimativa `len(texto) // 3` é provisória e não corresponde necessariamente ao
-limite de tokens de qualquer modelo. Para inspecionar os resultados no banco de
+limite de tokens de qualquer modelo. A busca dos cortes pressupõe contagens
+monótonas conforme o trecho cresce; ao integrar um tokenizer real, valide essa
+propriedade ou adapte a busca. Para inspecionar os resultados no banco de
 teste, consulte `chunks` filtrando pelo `workspace_id` e `document_id`, ordenando
 por `chunk_index`. Execute `python -m pytest tests/unit/services/test_chunking.py`
 e os testes de integração com a configuração de banco de teste descrita acima.

@@ -184,7 +184,6 @@ class DocumentService:
                 storage_key=stored.key,
             )
             if mime_type == "text/plain":
-                document.qtd_paginas = 1
                 self.session.add_all(
                     [
                         Chunk(
